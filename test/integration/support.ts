@@ -6,7 +6,10 @@ import { createEventRepository } from '../../src/repositories/event-repository'
 import { createSessionRepository } from '../../src/repositories/session-repository'
 import { createTicketRepository } from '../../src/repositories/ticket-repository'
 import { createAuthService } from '../../src/services/auth-service'
+import { createCheckInService } from '../../src/services/check-in-service'
+import { createDashboardService } from '../../src/services/dashboard-service'
 import { createEventService } from '../../src/services/event-service'
+import { createMyTicketsService } from '../../src/services/my-tickets-service'
 import { createPurchaseService } from '../../src/services/purchase-service'
 import { createTicketLookupService } from '../../src/services/ticket-lookup-service'
 
@@ -21,17 +24,24 @@ export async function startApp() {
   })
   const eventRepository = createEventRepository(prisma)
   const events = createEventService({ events: eventRepository })
-  const ticketRepository = createTicketRepository(prisma)
-  const purchases = createPurchaseService({ events: eventRepository, tickets: ticketRepository })
-  const ticketLookup = createTicketLookupService({ tickets: ticketRepository })
-  const server = createApp({
+  const tickets = createTicketRepository(prisma)
+  const purchases = createPurchaseService({ events: eventRepository, tickets })
+  const myTickets = createMyTicketsService({ tickets })
+  const checkIns = createCheckInService({ tickets })
+  const dashboard = createDashboardService({ tickets })
+  const ticketLookup = createTicketLookupService({ tickets })
+  const app = {
     databaseIsReachable: async () => true,
     auth,
     events,
     purchases,
+    myTickets,
+    checkIns,
+    dashboard,
     ticketLookup,
     partnerApiKey: PARTNER_API_KEY,
-  }).listen(0)
+  }
+  const server = createApp(app).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`
 

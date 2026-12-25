@@ -1,5 +1,9 @@
 import type { Account } from '../../domain/account'
 import { toBrasiliaDateTime, type Event, type EventErrors, type EventForm, type EventStatus } from '../../domain/event'
+import type { CheckInResult } from '../../services/check-in-service'
+import { checkInSection } from './check-in'
+import type { Dashboard } from '../../services/dashboard-service'
+import { dashboardSection } from './dashboard'
 import { field } from './form'
 import { formatAmount, formatDateTime, formatPrice } from './format'
 import { html, type Html } from './html'
@@ -55,7 +59,12 @@ export function newEventPage(account: Account, { form = EMPTY_FORM, errors = {} 
 }
 
 /** Página de gestão. Cada assunto do evento é uma seção; as próximas features acrescentam as suas. */
-export function eventPage(account: Account, event: Event, state: FormState & { notice?: string } = {}): string {
+export function eventPage(
+  account: Account,
+  event: Event,
+  dashboard: Dashboard,
+  state: FormState & { notice?: string; checkIn?: CheckInResult } = {},
+): string {
   const current: EventForm = {
     name: event.name,
     startsAt: toBrasiliaDateTime(event.startsAt),
@@ -82,6 +91,8 @@ export function eventPage(account: Account, event: Event, state: FormState & { n
       <p>Preço: ${formatPrice(event.priceCents)}</p>
       ${event.status === 'draft' &&
       html`<form method="post" action="${eventPath(event)}/publicar" class="field"><button type="submit">Publicar</button></form>`}
-      <section>${details}</section>`,
+      <section>${details}</section>
+      ${checkInSection(`${eventPath(event)}/check-in`, state.checkIn)}
+      ${dashboardSection(dashboard)}`,
   })
 }

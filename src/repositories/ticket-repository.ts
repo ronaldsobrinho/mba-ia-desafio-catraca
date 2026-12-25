@@ -49,6 +49,48 @@ export function createTicketRepository(prisma: PrismaClient) {
       }
     },
 
+    /** Ingresso com este código neste evento; `null` se não existe ou é de outro evento. */
+    async findForCheckIn(eventId: string, code: string) {
+      const ticket = await prisma.ticket.findFirst({
+        where: { eventId, code },
+        select: { status: true, checkedInAt: true, event: { select: { status: true } } },
+      })
+      return ticket && { status: ticket.status, checkedInAt: ticket.checkedInAt, eventStatus: ticket.event.status }
+    },
+
+    /**
+     * Grava o instante do check-in só se o ingresso ainda puder entrar; diz se gravou.
+     * Num único comando, para que envios simultâneos liberem uma entrada só (R10).
+     */
+    async registerCheckIn(eventId: string, code: string, at: Date): Promise<boolean> {
+      const updated = await prisma.$executeRaw`
+        UPDATE tickets SET checked_in_at = ${at}
+        FROM events
+        WHERE events.id = tickets.event_id AND events.status <> 'cancelled'
+          AND tickets.event_id = ${eventId} AND tickets.code = ${code}
+          AND tickets.status = 'confirmed' AND tickets.checked_in_at IS NULL`
+      return updated === 1
+    },
+
+    /**
+     * Quantidade, check-ins e soma do preço pago por status, num único comando, para um
+     * ingresso não contar em dois números; status sem ingresso não aparece.
+     */
+    async summarizeByStatus(eventId: string) {
+      const groups = await prisma.ticket.groupBy({
+        by: ['status'],
+        where: { eventId },
+        _count: { _all: true, checkedInAt: true },
+        _sum: { priceCents: true },
+      })
+      return groups.map((group) => ({
+        status: group.status,
+        tickets: group._count._all,
+        checkedIn: group._count.checkedInAt,
+        priceCents: group._sum.priceCents ?? 0,
+      }))
+    },
+
     /** Vagas ocupadas por evento; evento sem ingresso não aparece. */
     async countOccupiedByEvent(eventIds: string[]): Promise<Map<string, number>> {
       const groups = await prisma.ticket.groupBy({
@@ -64,6 +106,15 @@ export function createTicketRepository(prisma: PrismaClient) {
       return prisma.ticket.findUnique({
         where: { id },
         select: { id: true, code: true, eventId: true, status: true, checkedInAt: true },
+      })
+    },
+
+    /** Ingressos de uma conta, da compra mais recente para a mais antiga, com o nome do evento. */
+    listByAccount(accountId: string) {
+      return prisma.ticket.findMany({
+        where: { accountId },
+        orderBy: { createdAt: 'desc' },
+        select: { code: true, status: true, event: { select: { name: true } } },
       })
     },
   }

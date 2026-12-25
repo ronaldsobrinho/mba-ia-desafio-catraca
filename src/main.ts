@@ -8,7 +8,10 @@ import { databaseIsReachable, prisma } from './repositories/prisma'
 import { createSessionRepository } from './repositories/session-repository'
 import { createTicketRepository } from './repositories/ticket-repository'
 import { createAuthService } from './services/auth-service'
+import { createCheckInService } from './services/check-in-service'
+import { createDashboardService } from './services/dashboard-service'
 import { createEventService } from './services/event-service'
+import { createMyTicketsService } from './services/my-tickets-service'
 import { createPaymentService } from './services/payment-service'
 import { createPurchaseService } from './services/purchase-service'
 import { createTicketLookupService } from './services/ticket-lookup-service'
@@ -20,15 +23,21 @@ const auth = createAuthService({
 
 const eventRepository = createEventRepository(prisma)
 const events = createEventService({ events: eventRepository })
-const ticketRepository = createTicketRepository(prisma)
-const purchases = createPurchaseService({ events: eventRepository, tickets: ticketRepository })
-const ticketLookup = createTicketLookupService({ tickets: ticketRepository })
+const tickets = createTicketRepository(prisma)
+const purchases = createPurchaseService({ events: eventRepository, tickets })
+const myTickets = createMyTicketsService({ tickets })
+const checkIns = createCheckInService({ tickets })
+const dashboard = createDashboardService({ tickets })
+const ticketLookup = createTicketLookupService({ tickets })
 
 const app = createApp({
   databaseIsReachable,
   auth,
   events,
   purchases,
+  myTickets,
+  checkIns,
+  dashboard,
   ticketLookup,
   partnerApiKey: env.PARTNER_API_KEY,
 })

@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from 'express'
-import type { EventForm } from '../../domain/event'
+import type { Event, EventForm } from '../../domain/event'
+import type { DashboardService } from '../../services/dashboard-service'
 import type { EventService } from '../../services/event-service'
 import { requireOrganizer } from '../middlewares/session'
 import { messagePage } from '../views/message'
@@ -20,20 +21,31 @@ function readEventForm(req: Request): EventForm {
 }
 
 /** Mesma resposta para evento inexistente e evento de outro organizador. */
-function eventNotFound(res: Response): void {
+export function eventNotFound(res: Response): void {
   res.status(404).send(messagePage('Evento não encontrado', res.locals.account))
 }
 
-export function organizerRoutes(events: EventService): Router {
-  const router = Router()
-
-  /** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
-  const handle = (handler: (req: Request, res: Response) => Promise<void>) => [
+/** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
+export function organizerRoute(handler: (req: Request, res: Response) => Promise<void>) {
+  return [
     requireOrganizer,
     (req: Request, res: Response, next: (error: unknown) => void) => {
       handler(req, res).catch(next)
     },
   ]
+}
+
+/** Toda resposta com a página de gestão leva o painel, calculado na hora do envio. */
+export function eventPageSender(dashboard: DashboardService) {
+  return async (res: Response, status: number, event: Event, state?: Parameters<typeof eventPage>[3]) => {
+    res.status(status).send(eventPage(res.locals.account!, event, await dashboard.summarize(event), state))
+  }
+}
+
+export function organizerRoutes(events: EventService, dashboard: DashboardService): Router {
+  const router = Router()
+  const handle = organizerRoute
+  const sendEventPage = eventPageSender(dashboard)
 
   router.get(
     '/organizador',
@@ -69,7 +81,7 @@ export function organizerRoutes(events: EventService): Router {
       const account = res.locals.account!
       const event = await events.find(account.id, req.params.id)
       if (!event) return eventNotFound(res)
-      res.send(eventPage(account, event))
+      await sendEventPage(res, 200, event)
     }),
   )
 
@@ -81,14 +93,14 @@ export function organizerRoutes(events: EventService): Router {
       const result = await events.update(account.id, req.params.id, form)
       if (result.status === 'not_found') return eventNotFound(res)
       if (result.status === 'cancelled') {
-        return void res.status(409).send(eventPage(account, result.event, { notice: CANCELLED }))
+        return sendEventPage(res, 409, result.event, { notice: CANCELLED })
       }
       if (result.status === 'invalid') {
-        return void res.status(422).send(eventPage(account, result.event, { form, errors: result.errors }))
+        return sendEventPage(res, 422, result.event, { form, errors: result.errors })
       }
       if (result.status === 'capacity_below_occupied') {
         const errors = { capacity: CAPACITY_BELOW_OCCUPIED }
-        return void res.status(422).send(eventPage(account, result.event, { form, errors }))
+        return sendEventPage(res, 422, result.event, { form, errors })
       }
       res.redirect(303, `/organizador/eventos/${req.params.id}`)
     }),
@@ -101,7 +113,7 @@ export function organizerRoutes(events: EventService): Router {
       const result = await events.publish(account.id, req.params.id)
       if (result.status === 'not_found') return eventNotFound(res)
       if (result.status === 'cancelled') {
-        return void res.status(409).send(eventPage(account, result.event, { notice: CANCELLED }))
+        return sendEventPage(res, 409, result.event, { notice: CANCELLED })
       }
       res.redirect(303, `/organizador/eventos/${req.params.id}`)
     }),
