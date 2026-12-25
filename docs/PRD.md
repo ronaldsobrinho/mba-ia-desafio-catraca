@@ -139,6 +139,14 @@ As regras citadas como R01 a R13 estão definidas em `docs/brief.md`.
 
 ### F01. Base e contas
 
+**Consumes:**
+- nada
+
+**Provides:**
+- Conta e sessão com papel, de participante ou de organizador (used by F02, F04)
+- Controle de acesso à área de organizador (used by F02)
+- Contas da seed: 2 organizadores e 1 participante (used by F02, F04)
+
 **Capabilities:**
 - 2 tipos de conta: participante, que se cadastra pelo produto, e organizador, que vem só da seed
 - Cadastro com 3 campos obrigatórios: nome, e-mail em formato válido e senha; cada e-mail identifica uma única conta
@@ -161,6 +169,9 @@ As regras citadas como R01 a R13 estão definidas em `docs/brief.md`.
 - Participante na área de organizador: `Acesso não permitido`, sem nenhum dado de evento
 
 ### F02. Gestão de eventos
+
+**Consumes:**
+- F01: conta e sessão com papel de organizador, controle de acesso à área de organizador e contas da seed
 
 **Provides:**
 - Evento com identificador, nome, data e hora de início, local, lotação, preço e estado (rascunho, publicado ou cancelado) (used by F03, F04, F05)
@@ -236,6 +247,7 @@ As regras citadas como R01 a R13 estão definidas em `docs/brief.md`.
 ### F04. Vitrine e Meus ingressos
 
 **Consumes:**
+- F01: conta e sessão com papel de participante e contas da seed
 - F02: evento com identificador, nome, data e hora de início, local, preço e estado
 - F03: operação de compra de um ingresso, vagas disponíveis, ingresso com evento, comprador, código e status
 
@@ -372,6 +384,9 @@ Na compra, os erros são verificados na ordem 401, 422, 404 e 409.
 - F05: listagem de eventos, compra e consulta de ingresso pela API
 - F06: check-in por código na página de gestão
 - F07: painel do evento com os 6 números
+
+**Provides:**
+- nada
 
 **Capabilities:**
 - Só evento publicado pode ser cancelado, e só pelo organizador dono

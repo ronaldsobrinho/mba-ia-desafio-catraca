@@ -119,20 +119,20 @@ Group stories by feature using feature IDs:
 - For infrastructure/backend features with no direct user interaction, write stories from the system perspective (e.g., "As the system, I want to automatically process uploaded videos so that transcriptions are available within the SLA")
 
 #### Section 6: Functionalities
-Structure: F01, F02, F03, etc. Every feature must have at minimum **Capabilities** and **Experience** blocks. All other blocks are conditional — omit them when empty/not applicable.
+Structure: F01, F02, F03, etc. Every feature must have at minimum **Capabilities** and **Experience** blocks. All other blocks are conditional — omit them when empty/not applicable, except `Consumes` and `Provides`: every feature declares both (project adjustment — the challenge requires it).
 
-**1. Consumes** (omit if feature has no functional data dependencies):
+**1. Consumes** (always present; write `nada` when the feature consumes nothing from other features — project adjustment):
 - List what data/outputs this feature requires from other features
 - Reference the providing feature by ID
 - Semi-technical level: name the business data objects and their key fields (e.g., "video file path, duration, format"), but do not use programming types (e.g., not "string", "int", "VideoMetadata interface")
-- Do NOT list authentication/session — auth is assumed for all features. Also do NOT list auth in Provides blocks.
-- Only list **functional data** dependencies (data that flows between features)
+- List authentication/session when it comes from another feature: account, role, session, access control and seed data are hand-offs like any other (project adjustment)
+- List what flows between features, data or access control
 
-**2. Provides** (omit if no other feature consumes functional data from this one):
+**2. Provides** (always present; write `nada` when no other feature consumes from this one — project adjustment):
 - List what data/outputs this feature makes available to other features
 - Indicate which features consume it in parentheses
 - Same semi-technical level as Consumes
-- Do NOT list authentication/session data — consistent with the Consumes exclusion
+- List authentication/session data when another feature consumes it — consistent with Consumes (project adjustment)
 - Grouping rule: when the same data is consumed by multiple features, list them together in a single entry — `(used by F04, F06)`. When different features consume different data from this feature, use separate entries, one per data set.
 
 **3. Core Scope** (omit if the entire feature is essential — all capabilities have the same priority):
@@ -387,11 +387,11 @@ Write the JSON to `{PROGRESS_PATH}.tmp`, then rename to `{PROGRESS_PATH}`. This 
 - Consider existing project patterns
 - Include specific numbers (limits, deadlines, quantities)
 - Use feature IDs (F01, F02...) in Sections 5, 6, 8, and 9
-- Structure functionalities in this order (omitting inapplicable blocks): Consumes/Provides > Core Scope/Full Scope > Capabilities > Experience (> Error Handling for critical only)
+- Structure functionalities in this order (omitting inapplicable blocks, except Consumes and Provides — project adjustment): Consumes/Provides > Core Scope/Full Scope > Capabilities > Experience (> Error Handling for critical only)
 - Ensure Dependencies column is a superset of Consumes references (includes both data and infrastructure dependencies)
 - Build the dependency graph with topological ordering
 - Compute Execution Waves mechanically from the dependency table: `wave(feature) = max(wave of each dependency) + 1`, Wave 1 is everything with no dependencies. Within each wave, order by priority ascending then by feature ID.
-- Generate Consumes/Provides for features with functional data dependencies
+- Generate Consumes and Provides for every feature, writing `nada` when empty, with authentication included (project adjustment)
 - Generate Cross-Feature Integration criteria for every dependency edge of Section 8 (data and infrastructure), prefixed `F<consumer> ← F<provider>`
 - Cite rule IDs from the description in the criteria that verify them; every rule ID is cited at least once
 - Maintain consistency: Problem -> Solution, Feature -> Stories -> Functionalities -> Criteria
