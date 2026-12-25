@@ -122,13 +122,13 @@
         "F06",
         "F07"
       ],
-      "status": "implemented",
+      "status": "done",
       "cycles": 0,
       "failure_reason": null,
-      "report_path": null,
+      "report_path": "docs/F08-cancelamento-de-evento/eval-report-2026-12-25T13-04-12Z.md",
       "started_at": "2026-12-25T12:57:43Z",
-      "updated_at": "2026-12-25T13:03:30Z",
-      "completed_at": null
+      "updated_at": "2026-12-25T13:10:31Z",
+      "completed_at": "2026-12-25T13:10:31Z"
     }
   }
 }
