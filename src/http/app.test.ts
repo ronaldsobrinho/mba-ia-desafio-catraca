@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest'
 import type { AuthService } from '../services/auth-service'
 import type { EventService } from '../services/event-service'
 import type { PurchaseService } from '../services/purchase-service'
+import type { TicketLookupService } from '../services/ticket-lookup-service'
 import { createApp } from './app'
 
 async function getHealth(reachable: boolean) {
@@ -11,7 +12,9 @@ async function getHealth(reachable: boolean) {
   const events = {} as EventService
   const purchases = {} as PurchaseService
   const databaseIsReachable = async () => reachable
-  const server = createApp({ databaseIsReachable, auth, events, purchases, partnerApiKey: 'chave' }).listen(0)
+  const ticketLookup = {} as TicketLookupService
+  const dependencies = { databaseIsReachable, auth, events, purchases, ticketLookup, partnerApiKey: 'chave' }
+  const server = createApp(dependencies).listen(0)
   try {
     await new Promise((resolve) => server.once('listening', resolve))
     const { port } = server.address() as AddressInfo

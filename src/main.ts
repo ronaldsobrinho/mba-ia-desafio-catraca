@@ -11,6 +11,7 @@ import { createAuthService } from './services/auth-service'
 import { createEventService } from './services/event-service'
 import { createPaymentService } from './services/payment-service'
 import { createPurchaseService } from './services/purchase-service'
+import { createTicketLookupService } from './services/ticket-lookup-service'
 
 const auth = createAuthService({
   accounts: createAccountRepository(prisma),
@@ -19,9 +20,18 @@ const auth = createAuthService({
 
 const eventRepository = createEventRepository(prisma)
 const events = createEventService({ events: eventRepository })
-const purchases = createPurchaseService({ events: eventRepository, tickets: createTicketRepository(prisma) })
+const ticketRepository = createTicketRepository(prisma)
+const purchases = createPurchaseService({ events: eventRepository, tickets: ticketRepository })
+const ticketLookup = createTicketLookupService({ tickets: ticketRepository })
 
-const app = createApp({ databaseIsReachable, auth, events, purchases, partnerApiKey: env.PARTNER_API_KEY })
+const app = createApp({
+  databaseIsReachable,
+  auth,
+  events,
+  purchases,
+  ticketLookup,
+  partnerApiKey: env.PARTNER_API_KEY,
+})
 const server = app.listen(env.PORT, () => {
   console.log(`Catraca ouvindo na porta ${env.PORT}`)
 })

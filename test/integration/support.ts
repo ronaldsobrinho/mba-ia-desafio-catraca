@@ -8,6 +8,7 @@ import { createTicketRepository } from '../../src/repositories/ticket-repository
 import { createAuthService } from '../../src/services/auth-service'
 import { createEventService } from '../../src/services/event-service'
 import { createPurchaseService } from '../../src/services/purchase-service'
+import { createTicketLookupService } from '../../src/services/ticket-lookup-service'
 
 export const PARTNER_API_KEY = 'chave-dos-testes'
 
@@ -20,12 +21,15 @@ export async function startApp() {
   })
   const eventRepository = createEventRepository(prisma)
   const events = createEventService({ events: eventRepository })
-  const purchases = createPurchaseService({ events: eventRepository, tickets: createTicketRepository(prisma) })
+  const ticketRepository = createTicketRepository(prisma)
+  const purchases = createPurchaseService({ events: eventRepository, tickets: ticketRepository })
+  const ticketLookup = createTicketLookupService({ tickets: ticketRepository })
   const server = createApp({
     databaseIsReachable: async () => true,
     auth,
     events,
     purchases,
+    ticketLookup,
     partnerApiKey: PARTNER_API_KEY,
   }).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
@@ -54,5 +58,5 @@ export async function startApp() {
     await prisma.$disconnect()
   }
 
-  return { url, prisma, request, stop }
+  return { url, prisma, purchases, request, stop }
 }

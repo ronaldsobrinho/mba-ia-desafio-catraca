@@ -2,6 +2,7 @@ import express, { type ErrorRequestHandler, type Express } from 'express'
 import type { AuthService } from '../services/auth-service'
 import type { EventService } from '../services/event-service'
 import type { PurchaseService } from '../services/purchase-service'
+import type { TicketLookupService } from '../services/ticket-lookup-service'
 import { loadSession } from './middlewares/session'
 import { accountRoutes } from './routes/account'
 import { organizerRoutes } from './routes/organizer'
@@ -13,6 +14,7 @@ type AppDependencies = {
   auth: AuthService
   events: EventService
   purchases: PurchaseService
+  ticketLookup: TicketLookupService
   partnerApiKey: string
 }
 
@@ -26,7 +28,7 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
 }
 
 export function createApp(dependencies: AppDependencies): Express {
-  const { databaseIsReachable, auth, events, purchases, partnerApiKey } = dependencies
+  const { databaseIsReachable, auth, events, purchases, ticketLookup, partnerApiKey } = dependencies
   const app = express()
 
   app.get('/health', async (_req, res) => {
@@ -35,7 +37,7 @@ export function createApp(dependencies: AppDependencies): Express {
   })
 
   // Antes do formulário e da sessão: a API não usa nenhum dos dois.
-  app.use('/api/partner', partnerRoutes({ apiKey: partnerApiKey, purchases }))
+  app.use('/api/partner', partnerRoutes({ apiKey: partnerApiKey, purchases, ticketLookup }))
 
   app.use(express.urlencoded({ extended: false }))
   app.use(loadSession(auth))
