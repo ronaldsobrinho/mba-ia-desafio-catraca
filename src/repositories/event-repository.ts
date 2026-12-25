@@ -12,6 +12,10 @@ export function createEventRepository(prisma: PrismaClient) {
       return prisma.event.findMany({ where: { organizerId }, orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }] })
     },
 
+    listPublished() {
+      return prisma.event.findMany({ where: { status: 'published' }, orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }] })
+    },
+
     findByOwner(organizerId: string, id: string) {
       return prisma.event.findFirst({ where: { id, organizerId } })
     },
