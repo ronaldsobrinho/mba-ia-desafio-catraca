@@ -188,17 +188,26 @@ describe('cancelamento de evento', () => {
   it('compras simultâneas não sobrevivem ao cancelamento', async () => {
     for (let round = 0; round < 3; round++) {
       const eventId = await createEvent()
-      const purchases = () => Array.from({ length: 15 }, () => apiBuy(eventId))
-
-      const before = purchases()
+      const purchases = Array.from({ length: 10 }, () => apiBuy(eventId))
       // Cancela com parte das compras já gravada e o resto a caminho.
-      await Promise.race(before)
-      const cancellation = cancel(eventId)
-      const responses = await Promise.all([...before, ...purchases()])
+      await Promise.race(purchases)
+      let cancelled = false
+      const cancellation = cancel(eventId).finally(() => (cancelled = true))
+      // Compras chegando durante todo o cancelamento, e mais uma depois dele.
+      while (!cancelled) {
+        purchases.push(apiBuy(eventId))
+        await sleep(2)
+      }
+      purchases.push(apiBuy(eventId))
+      const responses = await Promise.all(purchases)
 
       expect((await cancellation).status).toBe(303)
-      for (const res of responses) {
-        if (res.status !== 202) expect(res).toEqual({ status: 404, body: { error: 'event_not_available' } })
+      const refused = responses.filter((res) => res.status !== 202)
+      // Houve compra dos dois lados do cancelamento.
+      expect(refused.length).toBeGreaterThan(0)
+      expect(refused.length).toBeLessThan(responses.length)
+      for (const res of refused) {
+        expect(res).toEqual({ status: 404, body: { error: 'event_not_available' } })
       }
       expect(await openTickets(eventId)).toBe(0)
     }
