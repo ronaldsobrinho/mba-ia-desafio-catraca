@@ -1,9 +1,12 @@
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
+import type { AuthService } from '../services/auth-service'
 import { createApp } from './app'
 
 async function getHealth(reachable: boolean) {
-  const server = createApp({ databaseIsReachable: async () => reachable }).listen(0)
+  // Sem cookie, `/health` não consulta o serviço de contas.
+  const auth = {} as AuthService
+  const server = createApp({ databaseIsReachable: async () => reachable, auth }).listen(0)
   try {
     await new Promise((resolve) => server.once('listening', resolve))
     const { port } = server.address() as AddressInfo
