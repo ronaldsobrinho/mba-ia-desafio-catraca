@@ -9,6 +9,8 @@ import { createAuthService } from '../../src/services/auth-service'
 import { createCheckInService } from '../../src/services/check-in-service'
 import { createDashboardService } from '../../src/services/dashboard-service'
 import { createEventService } from '../../src/services/event-service'
+import { createMyTicketsService } from '../../src/services/my-tickets-service'
+import { createPurchaseService } from '../../src/services/purchase-service'
 
 /** Sobe a aplicação com as mesmas peças de `src/main.ts`, numa porta livre. */
 export async function startApp() {
@@ -17,10 +19,15 @@ export async function startApp() {
     accounts: createAccountRepository(prisma),
     sessions: createSessionRepository(prisma),
   })
-  const events = createEventService({ events: createEventRepository(prisma) })
-  const checkIns = createCheckInService({ tickets: createTicketRepository(prisma) })
-  const dashboard = createDashboardService({ tickets: createTicketRepository(prisma) })
-  const server = createApp({ databaseIsReachable: async () => true, auth, events, checkIns, dashboard }).listen(0)
+  const eventRepository = createEventRepository(prisma)
+  const events = createEventService({ events: eventRepository })
+  const tickets = createTicketRepository(prisma)
+  const purchases = createPurchaseService({ events: eventRepository, tickets })
+  const myTickets = createMyTicketsService({ tickets })
+  const checkIns = createCheckInService({ tickets })
+  const dashboard = createDashboardService({ tickets })
+  const app = { databaseIsReachable: async () => true, auth, events, purchases, myTickets, checkIns, dashboard }
+  const server = createApp(app).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`
 

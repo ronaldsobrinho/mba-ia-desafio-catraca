@@ -100,5 +100,14 @@ export function createTicketRepository(prisma: PrismaClient) {
       })
       return new Map(groups.map((group) => [group.eventId, group._count._all]))
     },
+
+    /** Ingressos de uma conta, da compra mais recente para a mais antiga, com o nome do evento. */
+    listByAccount(accountId: string) {
+      return prisma.ticket.findMany({
+        where: { accountId },
+        orderBy: { createdAt: 'desc' },
+        select: { code: true, status: true, event: { select: { name: true } } },
+      })
+    },
   }
 }

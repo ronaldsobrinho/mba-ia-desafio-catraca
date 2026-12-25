@@ -20,6 +20,7 @@ function navigation(account: Account | undefined): Html {
     return html`<a href="/entrar">Entrar</a> <a href="/cadastro">Criar conta</a>`
   }
   return html`${account.role === 'organizer' && html`<a href="/organizador">Área de organizador</a>`}
+    ${account.role === 'participant' && html`<a href="/meus-ingressos">Meus ingressos</a>`}
     <span>${account.name}</span>
     <form method="post" action="/sair"><button type="submit">Sair</button></form>`
 }
