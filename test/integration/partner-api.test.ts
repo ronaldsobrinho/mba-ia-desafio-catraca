@@ -156,6 +156,11 @@ describe('API de parceiros', () => {
     expect(await api('/tickets/nao-existe')).toEqual({ status: 404, body: { error: 'ticket_not_found' } })
   })
 
+  it('trata identificador com byte nulo como inexistente', async () => {
+    expect(await api('/tickets/%00')).toEqual({ status: 404, body: { error: 'ticket_not_found' } })
+    expect(await buy('%00')).toEqual({ status: 404, body: { error: 'event_not_available' } })
+  })
+
   it('vende exatamente a lotação em chamadas simultâneas', async () => {
     for (let round = 0; round < 2; round++) {
       const eventId = await createEvent({ capacity: 5 })
