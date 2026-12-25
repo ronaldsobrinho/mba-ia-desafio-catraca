@@ -5,10 +5,12 @@ import type { DashboardService } from '../services/dashboard-service'
 import type { EventService } from '../services/event-service'
 import type { MyTicketsService } from '../services/my-tickets-service'
 import type { PurchaseService } from '../services/purchase-service'
+import type { TicketLookupService } from '../services/ticket-lookup-service'
 import { loadSession } from './middlewares/session'
 import { accountRoutes } from './routes/account'
 import { checkInRoutes } from './routes/check-in'
 import { organizerRoutes } from './routes/organizer'
+import { partnerRoutes } from './routes/partner'
 import { storefrontRoutes } from './routes/storefront'
 import { messagePage } from './views/message'
 
@@ -20,6 +22,8 @@ type AppDependencies = {
   myTickets: MyTicketsService
   checkIns: CheckInService
   dashboard: DashboardService
+  ticketLookup: TicketLookupService
+  partnerApiKey: string
 }
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -33,12 +37,16 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
 
 export function createApp(dependencies: AppDependencies): Express {
   const { databaseIsReachable, auth, events, purchases, myTickets, checkIns, dashboard } = dependencies
+  const { ticketLookup, partnerApiKey } = dependencies
   const app = express()
 
   app.get('/health', async (_req, res) => {
     const ok = await databaseIsReachable()
     res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'unavailable' })
   })
+
+  // Antes do formulário e da sessão: a API não usa nenhum dos dois.
+  app.use('/api/partner', partnerRoutes({ apiKey: partnerApiKey, purchases, ticketLookup }))
 
   app.use(express.urlencoded({ extended: false }))
   app.use(loadSession(auth))

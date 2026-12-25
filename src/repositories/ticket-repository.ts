@@ -101,6 +101,14 @@ export function createTicketRepository(prisma: PrismaClient) {
       return new Map(groups.map((group) => [group.eventId, group._count._all]))
     },
 
+    /** Ingresso de qualquer canal de venda. */
+    findById(id: string) {
+      return prisma.ticket.findUnique({
+        where: { id },
+        select: { id: true, code: true, eventId: true, status: true, checkedInAt: true },
+      })
+    },
+
     /** Ingressos de uma conta, da compra mais recente para a mais antiga, com o nome do evento. */
     listByAccount(accountId: string) {
       return prisma.ticket.findMany({

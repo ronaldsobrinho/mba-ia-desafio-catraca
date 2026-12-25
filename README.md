@@ -32,6 +32,26 @@ Com o produto no ar, `./scripts/seed.sh` roda a seed de novo: não duplica conta
 - Produto (`$WEB`): `http://localhost:3100`
 - API de parceiros (`$API`): `http://localhost:3100`
 
+Em outra branch que não a `main`, a porta é outra: o `./scripts/init.sh` mostra o endereço.
+
+## API de parceiros
+
+Toda chamada leva o cabeçalho `X-Api-Key`. A chave (`$KEY`) é pública, para uso local:
+
+```
+catraca-parceiro-local
+```
+
+| Rota | Para |
+|---|---|
+| `GET /api/partner/events` | Listar os eventos à venda |
+| `POST /api/partner/events/{eventId}/purchases`, com `{"buyerEmail","cardNumber"}` em JSON | Comprar um ingresso |
+| `GET /api/partner/tickets/{ticketId}` | Consultar um ingresso |
+
+```bash
+curl -H 'X-Api-Key: catraca-parceiro-local' http://localhost:3100/api/partner/events
+```
+
 ## Origem das skills
 
 As skills em `.claude/` vêm de [devfullcycle/mba-ia-videomax-harness-scaffold](https://github.com/devfullcycle/mba-ia-videomax-harness-scaffold), material do curso, com ajustes para este desafio marcados como "project adjustment".

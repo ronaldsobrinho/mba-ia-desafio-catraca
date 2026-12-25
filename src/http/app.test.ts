@@ -6,6 +6,7 @@ import type { DashboardService } from '../services/dashboard-service'
 import type { EventService } from '../services/event-service'
 import type { MyTicketsService } from '../services/my-tickets-service'
 import type { PurchaseService } from '../services/purchase-service'
+import type { TicketLookupService } from '../services/ticket-lookup-service'
 import { createApp } from './app'
 
 async function getHealth(reachable: boolean) {
@@ -16,7 +17,18 @@ async function getHealth(reachable: boolean) {
   const myTickets = {} as MyTicketsService
   const checkIns = {} as CheckInService
   const dashboard = {} as DashboardService
-  const app = { databaseIsReachable: async () => reachable, auth, events, purchases, myTickets, checkIns, dashboard }
+  const ticketLookup = {} as TicketLookupService
+  const app = {
+    databaseIsReachable: async () => reachable,
+    auth,
+    events,
+    purchases,
+    myTickets,
+    checkIns,
+    dashboard,
+    ticketLookup,
+    partnerApiKey: 'chave',
+  }
   const server = createApp(app).listen(0)
   try {
     await new Promise((resolve) => server.once('listening', resolve))
