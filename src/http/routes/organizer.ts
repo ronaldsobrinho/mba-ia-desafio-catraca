@@ -21,25 +21,31 @@ function readEventForm(req: Request): EventForm {
 }
 
 /** Mesma resposta para evento inexistente e evento de outro organizador. */
-function eventNotFound(res: Response): void {
+export function eventNotFound(res: Response): void {
   res.status(404).send(messagePage('Evento não encontrado', res.locals.account))
 }
 
-export function organizerRoutes(events: EventService, dashboard: DashboardService): Router {
-  const router = Router()
-
-  /** Toda resposta com a página de gestão leva o painel, calculado na hora. */
-  async function sendEventPage(res: Response, status: number, event: Event, state?: Parameters<typeof eventPage>[3]) {
-    res.status(status).send(eventPage(res.locals.account!, event, await dashboard.summarize(event), state))
-  }
-
-  /** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
-  const handle = (handler: (req: Request, res: Response) => Promise<void>) => [
+/** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
+export function organizerRoute(handler: (req: Request, res: Response) => Promise<void>) {
+  return [
     requireOrganizer,
     (req: Request, res: Response, next: (error: unknown) => void) => {
       handler(req, res).catch(next)
     },
   ]
+}
+
+/** Toda resposta com a página de gestão leva o painel, calculado na hora do envio. */
+export function eventPageSender(dashboard: DashboardService) {
+  return async (res: Response, status: number, event: Event, state?: Parameters<typeof eventPage>[3]) => {
+    res.status(status).send(eventPage(res.locals.account!, event, await dashboard.summarize(event), state))
+  }
+}
+
+export function organizerRoutes(events: EventService, dashboard: DashboardService): Router {
+  const router = Router()
+  const handle = organizerRoute
+  const sendEventPage = eventPageSender(dashboard)
 
   router.get(
     '/organizador',

@@ -212,7 +212,9 @@ describe('eventos', () => {
     expect(page.status).toBe(200)
     expect(page.body).toContain('<strong>cancelado</strong>')
     expect(page.body).toContain('Bar Central')
-    expect(page.body).not.toContain(`action="${path}`)
+    // Sem edição nem publicação; o check-in continua na página.
+    expect(page.body).not.toContain(`action="${path}"`)
+    expect(page.body).not.toContain(`action="${path}/publicar"`)
   })
 
   it('lista só os eventos do organizador', async () => {

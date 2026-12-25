@@ -1,5 +1,7 @@
 import type { Account } from '../../domain/account'
 import { toBrasiliaDateTime, type Event, type EventErrors, type EventForm, type EventStatus } from '../../domain/event'
+import type { CheckInResult } from '../../services/check-in-service'
+import { checkInSection } from './check-in'
 import type { Dashboard } from '../../services/dashboard-service'
 import { dashboardSection } from './dashboard'
 import { field } from './form'
@@ -61,7 +63,7 @@ export function eventPage(
   account: Account,
   event: Event,
   dashboard: Dashboard,
-  state: FormState & { notice?: string } = {},
+  state: FormState & { notice?: string; checkIn?: CheckInResult } = {},
 ): string {
   const current: EventForm = {
     name: event.name,
@@ -90,6 +92,7 @@ export function eventPage(
       ${event.status === 'draft' &&
       html`<form method="post" action="${eventPath(event)}/publicar" class="field"><button type="submit">Publicar</button></form>`}
       <section>${details}</section>
+      ${checkInSection(`${eventPath(event)}/check-in`, state.checkIn)}
       ${dashboardSection(dashboard)}`,
   })
 }
