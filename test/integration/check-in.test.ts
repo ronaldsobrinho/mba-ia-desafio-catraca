@@ -168,4 +168,14 @@ describe('check-in', () => {
 
     expect(res).toMatchObject({ status: 303, location: `/organizador/eventos/${event.id}` })
   })
+
+  it('responde com o painel já contando a entrada', async () => {
+    const event = await createEvent()
+    await createTicket(event.id, 'PAINEL01')
+
+    const res = await checkIn(event.id, 'PAINEL01')
+    expect(res.body).toContain('Entrada liberada')
+    expect(res.body).toContain('<dt>Check-ins</dt><dd>1</dd>')
+    expect(res.body).toContain('<dt>Confirmados</dt><dd>1</dd>')
+  })
 })
