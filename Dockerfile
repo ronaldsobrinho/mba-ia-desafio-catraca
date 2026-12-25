@@ -6,4 +6,4 @@ RUN npm ci --no-audit --no-fund
 COPY prisma ./prisma
 RUN npx prisma generate --allow-no-models
 COPY . .
-CMD ["sh", "-c", "npx prisma migrate deploy && exec node --import tsx src/main.ts"]
+CMD ["sh", "-c", "npx prisma migrate deploy && node --import tsx prisma/seed.ts && exec node --import tsx src/main.ts"]
