@@ -49,6 +49,25 @@ export function createTicketRepository(prisma: PrismaClient) {
       }
     },
 
+    /**
+     * Quantidade, check-ins e soma do preço pago por status, num único comando, para um
+     * ingresso não contar em dois números; status sem ingresso não aparece.
+     */
+    async summarizeByStatus(eventId: string) {
+      const groups = await prisma.ticket.groupBy({
+        by: ['status'],
+        where: { eventId },
+        _count: { _all: true, checkedInAt: true },
+        _sum: { priceCents: true },
+      })
+      return groups.map((group) => ({
+        status: group.status,
+        tickets: group._count._all,
+        checkedIn: group._count.checkedInAt,
+        priceCents: group._sum.priceCents ?? 0,
+      }))
+    },
+
     /** Vagas ocupadas por evento; evento sem ingresso não aparece. */
     async countOccupiedByEvent(eventIds: string[]): Promise<Map<string, number>> {
       const groups = await prisma.ticket.groupBy({
