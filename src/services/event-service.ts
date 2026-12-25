@@ -12,6 +12,9 @@ export type UpdateResult =
 
 export type PublishResult = { status: 'ok' } | { status: 'not_found' } | { status: 'cancelled'; event: Event }
 
+/** Por que um evento não pode ser cancelado. */
+export type CancelRefusal = { status: 'not_found' } | { status: 'draft' | 'cancelled'; event: Event }
+
 type Dependencies = {
   events: ReturnType<typeof createEventRepository>
   now?: () => Date
@@ -25,6 +28,13 @@ export function createEventService({ events, now = () => new Date() }: Dependenc
     if (event.status === 'cancelled') return { status: 'cancelled', event }
     // Já estava publicado, por exemplo num clique duplo.
     return { status: 'ok' }
+  }
+
+  /** Só evento publicado do dono pode ser cancelado (R11, R13). */
+  async function cancelRefusal(organizerId: string, id: string): Promise<CancelRefusal> {
+    const event = await events.findByOwner(organizerId, id)
+    if (!event) return { status: 'not_found' }
+    return { status: event.status === 'cancelled' ? 'cancelled' : 'draft', event }
   }
 
   return {
@@ -59,6 +69,18 @@ export function createEventService({ events, now = () => new Date() }: Dependenc
     async publish(organizerId: string, id: string): Promise<PublishResult> {
       if (await events.updateByOwner(organizerId, id, ['draft'], { status: 'published' })) return { status: 'ok' }
       return unchanged(organizerId, id)
+    },
+
+    /** O que a tela de confirmação mostra: o evento, ou por que ele não pode ser cancelado. */
+    async findCancellable(organizerId: string, id: string): Promise<CancelRefusal | { status: 'ok'; event: Event }> {
+      const event = await events.findByOwner(organizerId, id)
+      if (event?.status === 'published') return { status: 'ok', event }
+      return cancelRefusal(organizerId, id)
+    },
+
+    async cancel(organizerId: string, id: string): Promise<CancelRefusal | { status: 'ok' }> {
+      if (await events.cancelByOwner(organizerId, id)) return { status: 'ok' }
+      return cancelRefusal(organizerId, id)
     },
   }
 }
