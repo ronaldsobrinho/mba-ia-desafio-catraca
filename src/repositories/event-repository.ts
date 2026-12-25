@@ -1,5 +1,6 @@
 import type { PrismaClient } from '@prisma/client'
 import type { EventData, EventStatus } from '../domain/event'
+import { countOccupiedSeats } from './ticket-repository'
 
 /** Toda consulta e alteração leva o dono no filtro: evento de outro organizador nunca sai do banco. */
 export function createEventRepository(prisma: PrismaClient) {
@@ -10,6 +11,10 @@ export function createEventRepository(prisma: PrismaClient) {
 
     listByOwner(organizerId: string) {
       return prisma.event.findMany({ where: { organizerId }, orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }] })
+    },
+
+    listPublished() {
+      return prisma.event.findMany({ where: { status: 'published' }, orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }] })
     },
 
     findByOwner(organizerId: string, id: string) {
@@ -25,6 +30,24 @@ export function createEventRepository(prisma: PrismaClient) {
     ) {
       const { count } = await prisma.event.updateMany({ where: { id, organizerId, status: { in: from } }, data })
       return count > 0
+    },
+
+    /**
+     * Edição com a mesma trava da compra, para as duas não se cruzarem. Não grava
+     * lotação menor que as vagas ocupadas (R03).
+     */
+    editByOwner(organizerId: string, id: string, data: EventData) {
+      return prisma.$transaction(
+        async (tx) => {
+          await tx.$queryRaw`SELECT id FROM events WHERE id = ${id} AND organizer_id = ${organizerId} FOR UPDATE`
+          const where = { id, organizerId, status: { in: ['draft', 'published'] as EventStatus[] } }
+          if (!(await tx.event.findFirst({ where, select: { id: true } }))) return 'unchanged' as const
+          if (data.capacity < (await countOccupiedSeats(tx, id))) return 'below_occupied' as const
+          await tx.event.update({ where: { id }, data })
+          return 'updated' as const
+        },
+        { maxWait: 10_000 },
+      )
     },
   }
 }
