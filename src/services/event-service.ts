@@ -8,6 +8,7 @@ export type UpdateResult =
   | { status: 'not_found' }
   | { status: 'cancelled'; event: Event }
   | { status: 'invalid'; event: Event; errors: EventErrors }
+  | { status: 'capacity_below_occupied'; event: Event }
 
 export type PublishResult = { status: 'ok' } | { status: 'not_found' } | { status: 'cancelled'; event: Event }
 
@@ -49,7 +50,9 @@ export function createEventService({ events, now = () => new Date() }: Dependenc
       const validation = validateEventForm(form, now())
       if (!validation.ok) return { status: 'invalid', event, errors: validation.errors }
 
-      if (await events.updateByOwner(organizerId, id, ['draft', 'published'], validation.data)) return { status: 'ok' }
+      const outcome = await events.editByOwner(organizerId, id, validation.data)
+      if (outcome === 'updated') return { status: 'ok' }
+      if (outcome === 'below_occupied') return { status: 'capacity_below_occupied', event }
       return unchanged(organizerId, id)
     },
 

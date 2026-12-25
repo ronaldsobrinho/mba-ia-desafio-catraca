@@ -7,6 +7,7 @@ import { eventPage, newEventPage, organizerHomePage } from '../views/organizer'
 import { formField } from './form-field'
 
 const CANCELLED = 'Evento cancelado não pode ser alterado'
+const CAPACITY_BELOW_OCCUPIED = 'A lotação não pode ser menor que as vagas ocupadas'
 
 function readEventForm(req: Request): EventForm {
   return {
@@ -84,6 +85,10 @@ export function organizerRoutes(events: EventService): Router {
       }
       if (result.status === 'invalid') {
         return void res.status(422).send(eventPage(account, result.event, { form, errors: result.errors }))
+      }
+      if (result.status === 'capacity_below_occupied') {
+        const errors = { capacity: CAPACITY_BELOW_OCCUPIED }
+        return void res.status(422).send(eventPage(account, result.event, { form, errors }))
       }
       res.redirect(303, `/organizador/eventos/${req.params.id}`)
     }),

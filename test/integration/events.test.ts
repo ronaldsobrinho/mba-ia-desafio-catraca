@@ -1,6 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SEED_PASSWORD, seed } from '../../prisma/seed'
 import { toBrasiliaDateTime } from '../../src/domain/event'
+import { createEventRepository } from '../../src/repositories/event-repository'
+import { createTicketRepository } from '../../src/repositories/ticket-repository'
+import { createPurchaseService } from '../../src/services/purchase-service'
 import { startApp } from './support'
 
 let app: Awaited<ReturnType<typeof startApp>>
@@ -18,11 +21,28 @@ beforeAll(async () => {
   organizerB = await login('organizador.b@example.com')
   participant = await login('participante@example.com')
 })
-beforeEach(() => app.prisma.event.deleteMany())
-afterAll(async () => {
+const clear = async () => {
+  await app.prisma.ticket.deleteMany()
   await app.prisma.event.deleteMany()
+}
+
+beforeEach(clear)
+afterAll(async () => {
+  await clear()
   await app.stop()
 })
+
+const purchases = () =>
+  createPurchaseService({
+    events: createEventRepository(app.prisma),
+    tickets: createTicketRepository(app.prisma),
+  })
+const buy = (eventId: string) =>
+  purchases().purchase({
+    eventId,
+    buyer: { channel: 'partner', buyerEmail: 'cliente@example.com' },
+    cardNumber: '4000000000000001',
+  })
 
 const DAY = 24 * 60 * 60 * 1000
 const inDays = (days: number) => toBrasiliaDateTime(new Date(Date.now() + days * DAY))
@@ -119,6 +139,45 @@ describe('eventos', () => {
     expect(res.body).toContain('A data de início precisa estar no futuro')
     expect(res.body).toContain('value="Outro nome"')
     expect(await stored(id)).toEqual(before)
+  })
+
+  it('recusa lotação menor que as vagas ocupadas', async () => {
+    const { path, id } = await createEvent({ capacity: '2' })
+    await publish(path)
+    await buy(id)
+    await buy(id)
+    const before = await stored(id)
+
+    const res = await app.request(path, { form: validForm({ name: 'Outro nome', capacity: '1' }), cookie: organizerA })
+
+    expect(res.status).toBe(422)
+    expect(res.body).toContain(
+      '<p class="error" id="capacity-error">A lotação não pode ser menor que as vagas ocupadas</p>',
+    )
+    expect(res.body).toContain('value="Outro nome"')
+    expect(await stored(id)).toEqual(before)
+
+    for (const capacity of ['2', '3']) {
+      const accepted = await app.request(path, { form: validForm({ capacity }), cookie: organizerA })
+      expect(accepted.status).toBe(303)
+      expect((await stored(id)).capacity).toBe(Number(capacity))
+    }
+    expect((await buy(id)).outcome).toBe('accepted')
+    expect((await buy(id)).outcome).toBe('sold_out')
+  })
+
+  it('redução e compras simultâneas não passam da lotação', async () => {
+    for (let round = 0; round < 5; round++) {
+      const { path, id } = await createEvent({ capacity: '10' })
+      await publish(path)
+
+      const edit = app.request(path, { form: validForm({ capacity: '3' }), cookie: organizerA })
+      const [res] = await Promise.all([edit, ...Array.from({ length: 10 }, () => buy(id))])
+
+      const { capacity } = await stored(id)
+      expect(capacity).toBe(res.status === 303 ? 3 : 10)
+      expect(await app.prisma.ticket.count({ where: { eventId: id } })).toBeLessThanOrEqual(capacity)
+    }
   })
 
   it('publica o rascunho', async () => {
