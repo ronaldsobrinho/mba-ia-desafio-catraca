@@ -248,6 +248,8 @@ Project the run's outcomes onto the Coverage Manifest and write both the chat su
 - `aborted at step <N>` — infra-level abort during Steps 1–4 (input resolution, discovery, pre-run cleanup, bring-up failure). Use the step number (e.g., `aborted at step 4`).
 - `aborted at item <ID>: <reason>` — execution-level abort during Step 6 (service death, `pause on first failure`). Use the offending item ID and a short reason.
 
+**Item count (project adjustment).** The `<total>` of the `**Items:**` header line is the number of items in the contract (one per `#### <ID>` heading under the surface sections), not the number of acceptance criteria — the two often differ. Count the headings in `contract.md` before writing the header; `P + F + B + M + S` must equal that total, and the report must have one block per item.
+
 Write the file report following `references/report-template.md` (load lazily). Prose (root causes, interpretations, notes) in Brazilian Portuguese; template headings, labels, verdict marks and item IDs unchanged (project adjustment). Print the chat summary following the same template's compact projection. Both reference the same run-id.
 
 **Defensive insight (informational only).** If ≥ 80 % of *executed* items (denominator excludes `BLOCKED`, `MANUAL`, and `SKIPPED`) fail with the same root-cause pattern (e.g., 404 on every HTTP item, "ENOENT" on every fixture access), add a single line to the chat header:
