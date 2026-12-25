@@ -2,7 +2,9 @@ import type { TicketStatus } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { SEED_PASSWORD, seed } from '../../prisma/seed'
 import { toBrasiliaDateTime } from '../../src/domain/event'
-import { startApp } from './support'
+import { createPaymentRepository } from '../../src/repositories/payment-repository'
+import { createPaymentService } from '../../src/services/payment-service'
+import { PARTNER_API_KEY, startApp } from './support'
 
 let app: Awaited<ReturnType<typeof startApp>>
 let organizer: string
@@ -59,6 +61,29 @@ async function buyWithStatus(eventId: string, status: TicketStatus) {
 
 const eventStatus = async (id: string) => (await app.prisma.event.findUniqueOrThrow({ where: { id } })).status
 const ticketStatus = async (id: string) => (await app.prisma.ticket.findUniqueOrThrow({ where: { id } })).status
+
+/** Aplica as respostas como se o prazo de todas já tivesse passado. */
+const answerGateway = () =>
+  createPaymentService({ payments: createPaymentRepository(app.prisma) }).applyDuePayments(
+    new Date(Date.now() + 60_000),
+  )
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+
+async function api(path: string, body?: unknown) {
+  const res = await fetch(`${app.url}/api/partner${path}`, {
+    method: body === undefined ? 'GET' : 'POST',
+    headers: { 'content-type': 'application/json', 'x-api-key': PARTNER_API_KEY },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  return { status: res.status, body: await res.json() }
+}
+
+const apiBuy = (eventId: string, cardNumber = '4000000000000001') =>
+  api(`/events/${eventId}/purchases`, { buyerEmail: 'ana@example.com', cardNumber })
+
+const openTickets = (eventId: string) =>
+  app.prisma.ticket.count({ where: { eventId, status: { in: ['pending', 'confirmed'] } } })
 
 describe('cancelamento de evento', () => {
   it('pede confirmação e cancela', async () => {
@@ -147,5 +172,114 @@ describe('cancelamento de evento', () => {
       expect(res.body).toContain('Evento cancelado não pode ser alterado')
     }
     expect(await app.prisma.event.findUniqueOrThrow({ where: { id: eventId } })).toEqual(before)
+  })
+
+  it('ignora a resposta do gateway que chega depois', async () => {
+    const eventId = await createEvent()
+    const approved = await buy(eventId, '4000000000000003')
+    const declined = await buy(eventId, '4000000000000004')
+    await cancel(eventId)
+
+    expect(await answerGateway()).toBe(2)
+
+    for (const { id } of [approved, declined]) expect(await ticketStatus(id)).toBe('cancelled')
+  })
+
+  it('compras simultâneas não sobrevivem ao cancelamento', async () => {
+    for (let round = 0; round < 3; round++) {
+      const eventId = await createEvent()
+      const purchases = () => Array.from({ length: 15 }, () => apiBuy(eventId))
+
+      const before = purchases()
+      // Cancela com parte das compras já gravada e o resto a caminho.
+      await Promise.race(before)
+      const cancellation = cancel(eventId)
+      const responses = await Promise.all([...before, ...purchases()])
+
+      expect((await cancellation).status).toBe(303)
+      for (const res of responses) {
+        if (res.status !== 202) expect(res).toEqual({ status: 404, body: { error: 'event_not_available' } })
+      }
+      expect(await openTickets(eventId)).toBe(0)
+    }
+  })
+
+  it('resposta do gateway simultânea não confirma', async () => {
+    for (let round = 0; round < 5; round++) {
+      const eventId = await createEvent()
+      for (let i = 0; i < 20; i++) await buy(eventId)
+
+      const answers = answerGateway()
+      // Um atraso diferente por rodada, para o cancelamento cair em pontos variados.
+      await sleep(round * 5)
+      const [, cancellation] = await Promise.all([answers, cancel(eventId)])
+
+      expect(cancellation.status).toBe(303)
+      expect(await openTickets(eventId)).toBe(0)
+    }
+  })
+
+  it('estorna o ingresso confirmado enquanto o cancelamento esperava por ele', async () => {
+    const eventId = await createEvent()
+    const { id } = await buy(eventId)
+    let cancellation!: ReturnType<typeof cancel>
+
+    // Faz o papel do worker: confirma e só grava depois que o cancelamento está esperando a linha.
+    await app.prisma.$transaction(async (tx) => {
+      await tx.ticket.update({ where: { id }, data: { status: 'confirmed' } })
+      cancellation = cancel(eventId)
+      await expect
+        .poll(async () => {
+          const [{ waiting }] = await app.prisma.$queryRaw<{ waiting: number }[]>`
+            SELECT count(*)::int AS waiting FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`
+          return waiting
+        })
+        .toBeGreaterThan(0)
+    })
+
+    expect((await cancellation).status).toBe(303)
+    expect(await ticketStatus(id)).toBe('refunded')
+  })
+
+  it('reflete na vitrine, em Meus ingressos, na API, no check-in e no painel', async () => {
+    const eventId = await createEvent()
+    await app.request(`/eventos/${eventId}/comprar`, {
+      form: { cardNumber: '4000000000000001' },
+      cookie: participant,
+    })
+    const fromStorefront = await app.prisma.ticket.findFirstOrThrow({ where: { eventId } })
+    const fromApi = (await apiBuy(eventId)).body
+    await answerGateway()
+    const pending = (await apiBuy(eventId, '4000000000000003')).body
+    const checkIn = () =>
+      app.request(`${pagePath(eventId)}/check-in`, { form: { code: fromStorefront.code }, cookie: organizer })
+    expect((await checkIn()).body).toContain('Entrada liberada')
+
+    await cancel(eventId)
+
+    expect((await app.request('/')).body).not.toContain(`/eventos/${eventId}/comprar`)
+
+    const mine = (await app.request('/meus-ingressos', { cookie: participant })).body
+    expect(mine).toContain('<strong>estornado</strong>')
+
+    expect(await api('/events')).toEqual({ status: 200, body: [] })
+    expect(await apiBuy(eventId)).toEqual({ status: 404, body: { error: 'event_not_available' } })
+    expect((await api(`/tickets/${fromApi.ticketId}`)).body.status).toBe('refunded')
+    expect((await api(`/tickets/${pending.ticketId}`)).body.status).toBe('cancelled')
+
+    const refused = (await checkIn()).body
+    expect(refused).toContain('<strong>Evento cancelado</strong>')
+
+    const panel = refused.split('<h2>Painel</h2>')[1]
+    const numbers = [...panel.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map((match) => [match[1], match[2]])
+    expect(Object.fromEntries(numbers)).toEqual({
+      Confirmados: '0',
+      Pendentes: '0',
+      'Check-ins': '0',
+      'Vagas disponíveis': '0',
+      Receita: expect.stringMatching(/^R\$\s0,00$/),
+      Estornados: '2',
+    })
   })
 })
