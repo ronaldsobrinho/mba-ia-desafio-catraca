@@ -12,6 +12,12 @@ enum AccountRole {
   organizer
 }
 
+enum EventStatus {
+  draft
+  published
+  cancelled
+}
+
 model Account {
   id           String      @id @default(cuid())
   name         String
@@ -20,8 +26,25 @@ model Account {
   role         AccountRole @default(participant)
   createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz
   sessions     Session[]
+  events       Event[]
 
   @@map("accounts")
+}
+
+model Event {
+  id          String      @id @default(cuid())
+  organizerId String      @map("organizer_id")
+  name        String
+  startsAt    DateTime    @map("starts_at") @db.Timestamptz
+  location    String
+  capacity    Int
+  priceCents  Int         @map("price_cents")
+  status      EventStatus @default(draft)
+  createdAt   DateTime    @default(now()) @map("created_at") @db.Timestamptz
+  organizer   Account     @relation(fields: [organizerId], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([organizerId])
+  @@map("events")
 }
 
 model Session {

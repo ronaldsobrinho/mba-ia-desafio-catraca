@@ -1,15 +1,10 @@
-import { Router, type Request } from 'express'
+import { Router } from 'express'
 import { z } from 'zod'
 import { normalizeEmail, normalizeName } from '../../domain/account'
 import type { AuthService } from '../../services/auth-service'
 import { clearSessionCookie, homePathFor, readSessionToken, setSessionCookie } from '../middlewares/session'
 import { loginPage, registerPage, type RegisterErrors } from '../views/account'
-
-/** Campo ausente ou repetido no formulário conta como vazio. */
-function formField(req: Request, name: string): string {
-  const value: unknown = req.body?.[name]
-  return typeof value === 'string' ? value : ''
-}
+import { formField } from './form-field'
 
 const emailFormat = z.email()
 
