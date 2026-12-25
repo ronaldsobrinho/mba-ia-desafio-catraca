@@ -67,6 +67,58 @@ describe('vitrine', () => {
   })
 })
 
+const myTickets = async (cookie = participant) => (await app.request('/meus-ingressos', { cookie })).body
+
+describe('meus ingressos', () => {
+  it('compra e mostra em Meus ingressos', async () => {
+    expect(await myTickets()).toContain('Nenhum ingresso')
+    const id = await createEvent()
+
+    await buy(id)
+    const { code } = await app.prisma.ticket.findFirstOrThrow()
+    for (const text of ['Show de Jazz', 'pendente', code]) expect(await myTickets()).toContain(text)
+
+    await answerGateway()
+
+    for (const text of ['Show de Jazz', 'confirmado', code]) expect(await myTickets()).toContain(text)
+  })
+
+  it('mostra só os ingressos da conta', async () => {
+    const registered = await app.request('/cadastro', {
+      form: { name: 'Outra conta', email: `outra-${Date.now()}@example.com`, password: SEED_PASSWORD },
+    })
+    const other = registered.cookie
+    await buy(await createEvent({ name: 'Show de um' }))
+    await buy(await createEvent({ name: 'Show do outro' }), '4000000000000001', other)
+    const codeOf = async (name: string) =>
+      (await app.prisma.ticket.findFirstOrThrow({ where: { event: { name } } })).code
+
+    const mine = await myTickets()
+    const theirs = await myTickets(other)
+
+    expect(mine).toContain('Show de um')
+    expect(mine).toContain(await codeOf('Show de um'))
+    expect(mine).not.toContain('Show do outro')
+    expect(mine).not.toContain(await codeOf('Show do outro'))
+    expect(theirs).toContain('Show do outro')
+    expect(theirs).toContain(await codeOf('Show do outro'))
+    expect(theirs).not.toContain('Show de um')
+    expect(theirs).not.toContain(await codeOf('Show de um'))
+  })
+
+  it('exige participante e tem link só para ele', async () => {
+    expect(await app.request('/meus-ingressos')).toMatchObject({ status: 303, location: '/entrar' })
+    const refused = await app.request('/meus-ingressos', { cookie: organizer })
+    expect(refused.status).toBe(403)
+    expect(refused.body).toContain('Acesso não permitido')
+
+    const link = 'href="/meus-ingressos"'
+    expect((await app.request('/', { cookie: participant })).body).toContain(link)
+    expect((await app.request('/', { cookie: organizer })).body).not.toContain(link)
+    expect((await app.request('/')).body).not.toContain(link)
+  })
+})
+
 describe('compra', () => {
   it('leva o visitante à entrada', async () => {
     const id = await createEvent()

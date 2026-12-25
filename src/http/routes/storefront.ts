@@ -1,7 +1,9 @@
 import { Router, type Request, type Response } from 'express'
+import type { MyTicketsService } from '../../services/my-tickets-service'
 import type { PurchaseService } from '../../services/purchase-service'
 import { requireParticipant } from '../middlewares/session'
 import { messagePage } from '../views/message'
+import { myTicketsPage } from '../views/my-tickets'
 import { purchasePage, storefrontPage } from '../views/storefront'
 import { formField } from './form-field'
 
@@ -12,7 +14,7 @@ function eventUnavailable(res: Response): void {
   res.status(404).send(messagePage('Evento indisponível', res.locals.account))
 }
 
-export function storefrontRoutes(purchases: PurchaseService): Router {
+export function storefrontRoutes(purchases: PurchaseService, myTickets: MyTicketsService): Router {
   const router = Router()
 
   /** Repassa as falhas ao tratador de erros. */
@@ -63,6 +65,15 @@ export function storefrontRoutes(purchases: PurchaseService): Router {
       if (result.outcome === 'event_not_available') return eventUnavailable(res)
       // A vaga pode ter voltado depois da recusa: a resposta continua sendo a de esgotado.
       res.status(409).send(purchasePage(account, { ...event, availableSeats: 0 }))
+    }),
+  )
+
+  router.get(
+    '/meus-ingressos',
+    requireParticipant,
+    handle(async (_req, res) => {
+      const account = res.locals.account!
+      res.send(myTicketsPage(account, await myTickets.list(account.id)))
     }),
   )
 

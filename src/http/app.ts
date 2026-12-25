@@ -1,6 +1,7 @@
 import express, { type ErrorRequestHandler, type Express } from 'express'
 import type { AuthService } from '../services/auth-service'
 import type { EventService } from '../services/event-service'
+import type { MyTicketsService } from '../services/my-tickets-service'
 import type { PurchaseService } from '../services/purchase-service'
 import { loadSession } from './middlewares/session'
 import { accountRoutes } from './routes/account'
@@ -13,6 +14,7 @@ type AppDependencies = {
   auth: AuthService
   events: EventService
   purchases: PurchaseService
+  myTickets: MyTicketsService
 }
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -24,7 +26,7 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   res.status(status).send(messagePage(message, res.locals.account))
 }
 
-export function createApp({ databaseIsReachable, auth, events, purchases }: AppDependencies): Express {
+export function createApp({ databaseIsReachable, auth, events, purchases, myTickets }: AppDependencies): Express {
   const app = express()
 
   app.get('/health', async (_req, res) => {
@@ -35,7 +37,7 @@ export function createApp({ databaseIsReachable, auth, events, purchases }: AppD
   app.use(express.urlencoded({ extended: false }))
   app.use(loadSession(auth))
 
-  app.use(storefrontRoutes(purchases))
+  app.use(storefrontRoutes(purchases, myTickets))
   app.use(accountRoutes(auth))
   app.use(organizerRoutes(events))
 
