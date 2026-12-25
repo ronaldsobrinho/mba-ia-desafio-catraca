@@ -1,0 +1,25 @@
+# Ambiente dos gates: banco próprio, em memória, sem relação com o produto no ar.
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: catraca
+      POSTGRES_PASSWORD: catraca
+      POSTGRES_DB: catraca_gates
+    tmpfs:
+      - /var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "catraca"]
+      interval: 1s
+      timeout: 3s
+      retries: 60
+
+  gates:
+    build: .
+    init: true
+    environment:
+      DATABASE_URL: postgresql://catraca:catraca@db:5432/catraca_gates
+    depends_on:
+      db:
+        condition: service_healthy
+    command: ["node", "scripts/checks.mjs"]

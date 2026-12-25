@@ -1,0 +1,25 @@
+import type { AddressInfo } from 'node:net'
+import { describe, expect, it } from 'vitest'
+import { createApp } from './app'
+
+async function getHealth(reachable: boolean) {
+  const server = createApp({ databaseIsReachable: async () => reachable }).listen(0)
+  try {
+    await new Promise((resolve) => server.once('listening', resolve))
+    const { port } = server.address() as AddressInfo
+    const res = await fetch(`http://localhost:${port}/health`)
+    return { status: res.status, body: await res.json() }
+  } finally {
+    server.close()
+  }
+}
+
+describe('GET /health', () => {
+  it('responde 200 quando o banco responde', async () => {
+    expect(await getHealth(true)).toEqual({ status: 200, body: { status: 'ok' } })
+  })
+
+  it('responde 503 quando o banco não responde', async () => {
+    expect(await getHealth(false)).toEqual({ status: 503, body: { status: 'unavailable' } })
+  })
+})
