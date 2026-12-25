@@ -4,8 +4,12 @@ import { createApp } from '../../src/http/app'
 import { createAccountRepository } from '../../src/repositories/account-repository'
 import { createEventRepository } from '../../src/repositories/event-repository'
 import { createSessionRepository } from '../../src/repositories/session-repository'
+import { createTicketRepository } from '../../src/repositories/ticket-repository'
 import { createAuthService } from '../../src/services/auth-service'
 import { createEventService } from '../../src/services/event-service'
+import { createPurchaseService } from '../../src/services/purchase-service'
+
+export const PARTNER_API_KEY = 'chave-dos-testes'
 
 /** Sobe a aplicação com as mesmas peças de `src/main.ts`, numa porta livre. */
 export async function startApp() {
@@ -14,8 +18,16 @@ export async function startApp() {
     accounts: createAccountRepository(prisma),
     sessions: createSessionRepository(prisma),
   })
-  const events = createEventService({ events: createEventRepository(prisma) })
-  const server = createApp({ databaseIsReachable: async () => true, auth, events }).listen(0)
+  const eventRepository = createEventRepository(prisma)
+  const events = createEventService({ events: eventRepository })
+  const purchases = createPurchaseService({ events: eventRepository, tickets: createTicketRepository(prisma) })
+  const server = createApp({
+    databaseIsReachable: async () => true,
+    auth,
+    events,
+    purchases,
+    partnerApiKey: PARTNER_API_KEY,
+  }).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`
 
@@ -42,5 +54,5 @@ export async function startApp() {
     await prisma.$disconnect()
   }
 
-  return { prisma, request, stop }
+  return { url, prisma, request, stop }
 }

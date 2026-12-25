@@ -1,15 +1,19 @@
 import express, { type ErrorRequestHandler, type Express } from 'express'
 import type { AuthService } from '../services/auth-service'
 import type { EventService } from '../services/event-service'
+import type { PurchaseService } from '../services/purchase-service'
 import { loadSession } from './middlewares/session'
 import { accountRoutes } from './routes/account'
 import { organizerRoutes } from './routes/organizer'
+import { partnerRoutes } from './routes/partner'
 import { homePage, messagePage } from './views/message'
 
 type AppDependencies = {
   databaseIsReachable: () => Promise<boolean>
   auth: AuthService
   events: EventService
+  purchases: PurchaseService
+  partnerApiKey: string
 }
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -21,13 +25,17 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   res.status(status).send(messagePage(message, res.locals.account))
 }
 
-export function createApp({ databaseIsReachable, auth, events }: AppDependencies): Express {
+export function createApp(dependencies: AppDependencies): Express {
+  const { databaseIsReachable, auth, events, purchases, partnerApiKey } = dependencies
   const app = express()
 
   app.get('/health', async (_req, res) => {
     const ok = await databaseIsReachable()
     res.status(ok ? 200 : 503).json({ status: ok ? 'ok' : 'unavailable' })
   })
+
+  // Antes do formulário e da sessão: a API não usa nenhum dos dois.
+  app.use('/api/partner', partnerRoutes({ apiKey: partnerApiKey, purchases }))
 
   app.use(express.urlencoded({ extended: false }))
   app.use(loadSession(auth))
