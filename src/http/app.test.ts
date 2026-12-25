@@ -2,13 +2,15 @@ import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import type { AuthService } from '../services/auth-service'
 import type { EventService } from '../services/event-service'
+import type { PurchaseService } from '../services/purchase-service'
 import { createApp } from './app'
 
 async function getHealth(reachable: boolean) {
   // Sem cookie, `/health` não consulta o serviço de contas.
   const auth = {} as AuthService
   const events = {} as EventService
-  const server = createApp({ databaseIsReachable: async () => reachable, auth, events }).listen(0)
+  const purchases = {} as PurchaseService
+  const server = createApp({ databaseIsReachable: async () => reachable, auth, events, purchases }).listen(0)
   try {
     await new Promise((resolve) => server.once('listening', resolve))
     const { port } = server.address() as AddressInfo

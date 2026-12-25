@@ -54,13 +54,19 @@ export const requireLogin: RequestHandler = (_req, res, next) => {
   next()
 }
 
-/** Visitante vai para a entrada; conta que não é de organizador recebe 403. */
-export const requireOrganizer: RequestHandler = (req, res, next) => {
-  requireLogin(req, res, () => {
-    const account = res.locals.account
-    if (account?.role !== 'organizer') {
-      return void res.status(403).send(messagePage('Acesso não permitido', account))
-    }
-    next()
-  })
+/** Visitante vai para a entrada; conta de outro papel recebe 403. */
+function requireRole(role: Role): RequestHandler {
+  return (req, res, next) => {
+    requireLogin(req, res, () => {
+      const account = res.locals.account
+      if (account?.role !== role) {
+        return void res.status(403).send(messagePage('Acesso não permitido', account))
+      }
+      next()
+    })
+  }
 }
+
+export const requireOrganizer = requireRole('organizer')
+
+export const requireParticipant = requireRole('participant')
