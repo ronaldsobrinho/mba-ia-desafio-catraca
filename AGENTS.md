@@ -10,6 +10,7 @@ Venda de ingressos para eventos pequenos: vitrine, API de parceiros, check-in e 
 | Derrubar | `./scripts/stop.sh` |
 | Derrubar e apagar o banco | `./scripts/stop.sh --clean` |
 | Rodar os gates | `./scripts/run-gates.sh` |
+| Rodar a seed com o produto no ar | `./scripts/seed.sh` |
 
 - Na `main`, o produto fica em `http://localhost:3100`. Em outra branch, projeto do Compose, banco e porta são próprios; o `init.sh` mostra o endereço. Assim as worktrees rodam ao mesmo tempo. `APP_PORT` força uma porta.
 - O log da aplicação fica em `.pids/backend.log`.

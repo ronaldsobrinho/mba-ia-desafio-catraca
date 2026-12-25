@@ -9,10 +9,23 @@ Pré-requisitos: Linux, macOS ou WSL, com Docker, Git e Node.js LTS.
 | Para | Comando |
 |---|---|
 | Subir | `./scripts/init.sh` |
+| Rodar a seed com o produto no ar | `./scripts/seed.sh` |
 | Derrubar | `./scripts/stop.sh` |
 | Rodar os gates | `./scripts/run-gates.sh` |
 
 Se a porta 3100 estiver ocupada, suba com `APP_PORT=<porta> ./scripts/init.sh`.
+
+## Contas da seed
+
+A subida já carrega estas contas. A senha das três é `catraca123`.
+
+| Conta | E-mail | Papel |
+|---|---|---|
+| Organizador A | `organizador.a@example.com` | organizador |
+| Organizador B | `organizador.b@example.com` | organizador |
+| Participante | `participante@example.com` | participante |
+
+Com o produto no ar, `./scripts/seed.sh` roda a seed de novo: não duplica contas e restaura o nome, o papel e a senha das três.
 
 ## Endereços
 
