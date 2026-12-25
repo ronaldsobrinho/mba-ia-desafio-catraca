@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler, type Express } from 'express'
 import type { AuthService } from '../services/auth-service'
+import type { CheckInService } from '../services/check-in-service'
 import type { EventService } from '../services/event-service'
 import { loadSession } from './middlewares/session'
 import { accountRoutes } from './routes/account'
+import { checkInRoutes } from './routes/check-in'
 import { organizerRoutes } from './routes/organizer'
 import { homePage, messagePage } from './views/message'
 
@@ -10,6 +12,7 @@ type AppDependencies = {
   databaseIsReachable: () => Promise<boolean>
   auth: AuthService
   events: EventService
+  checkIns: CheckInService
 }
 
 const handleError: ErrorRequestHandler = (error, _req, res, next) => {
@@ -21,7 +24,7 @@ const handleError: ErrorRequestHandler = (error, _req, res, next) => {
   res.status(status).send(messagePage(message, res.locals.account))
 }
 
-export function createApp({ databaseIsReachable, auth, events }: AppDependencies): Express {
+export function createApp({ databaseIsReachable, auth, events, checkIns }: AppDependencies): Express {
   const app = express()
 
   app.get('/health', async (_req, res) => {
@@ -37,6 +40,7 @@ export function createApp({ databaseIsReachable, auth, events }: AppDependencies
   })
   app.use(accountRoutes(auth))
   app.use(organizerRoutes(events))
+  app.use(checkInRoutes(events, checkIns))
 
   app.use((_req, res) => {
     res.status(404).send(messagePage('Página não encontrada', res.locals.account))

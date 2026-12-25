@@ -20,20 +20,23 @@ function readEventForm(req: Request): EventForm {
 }
 
 /** Mesma resposta para evento inexistente e evento de outro organizador. */
-function eventNotFound(res: Response): void {
+export function eventNotFound(res: Response): void {
   res.status(404).send(messagePage('Evento não encontrado', res.locals.account))
 }
 
-export function organizerRoutes(events: EventService): Router {
-  const router = Router()
-
-  /** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
-  const handle = (handler: (req: Request, res: Response) => Promise<void>) => [
+/** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
+export function organizerRoute(handler: (req: Request, res: Response) => Promise<void>) {
+  return [
     requireOrganizer,
     (req: Request, res: Response, next: (error: unknown) => void) => {
       handler(req, res).catch(next)
     },
   ]
+}
+
+export function organizerRoutes(events: EventService): Router {
+  const router = Router()
+  const handle = organizerRoute
 
   router.get(
     '/organizador',

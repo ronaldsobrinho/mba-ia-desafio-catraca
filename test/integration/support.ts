@@ -4,7 +4,9 @@ import { createApp } from '../../src/http/app'
 import { createAccountRepository } from '../../src/repositories/account-repository'
 import { createEventRepository } from '../../src/repositories/event-repository'
 import { createSessionRepository } from '../../src/repositories/session-repository'
+import { createTicketRepository } from '../../src/repositories/ticket-repository'
 import { createAuthService } from '../../src/services/auth-service'
+import { createCheckInService } from '../../src/services/check-in-service'
 import { createEventService } from '../../src/services/event-service'
 
 /** Sobe a aplicação com as mesmas peças de `src/main.ts`, numa porta livre. */
@@ -15,7 +17,8 @@ export async function startApp() {
     sessions: createSessionRepository(prisma),
   })
   const events = createEventService({ events: createEventRepository(prisma) })
-  const server = createApp({ databaseIsReachable: async () => true, auth, events }).listen(0)
+  const checkIns = createCheckInService({ tickets: createTicketRepository(prisma) })
+  const server = createApp({ databaseIsReachable: async () => true, auth, events, checkIns }).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`
 
