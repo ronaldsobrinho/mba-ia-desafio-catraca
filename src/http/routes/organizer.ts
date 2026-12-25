@@ -1,13 +1,106 @@
-import { Router } from 'express'
+import { Router, type Request, type Response } from 'express'
+import type { EventForm } from '../../domain/event'
+import type { EventService } from '../../services/event-service'
 import { requireOrganizer } from '../middlewares/session'
-import { organizerHomePage } from '../views/organizer'
+import { messagePage } from '../views/message'
+import { eventPage, newEventPage, organizerHomePage } from '../views/organizer'
+import { formField } from './form-field'
 
-export function organizerRoutes(): Router {
+const CANCELLED = 'Evento cancelado não pode ser alterado'
+
+function readEventForm(req: Request): EventForm {
+  return {
+    name: formField(req, 'name'),
+    startsAt: formField(req, 'startsAt'),
+    location: formField(req, 'location'),
+    capacity: formField(req, 'capacity'),
+    price: formField(req, 'price'),
+  }
+}
+
+/** Mesma resposta para evento inexistente e evento de outro organizador. */
+function eventNotFound(res: Response): void {
+  res.status(404).send(messagePage('Evento não encontrado', res.locals.account))
+}
+
+export function organizerRoutes(events: EventService): Router {
   const router = Router()
 
-  router.get('/organizador', requireOrganizer, (_req, res) => {
-    res.send(organizerHomePage(res.locals.account!))
-  })
+  /** Rota da área: exige organizador e repassa as falhas ao tratador de erros. */
+  const handle = (handler: (req: Request, res: Response) => Promise<void>) => [
+    requireOrganizer,
+    (req: Request, res: Response, next: (error: unknown) => void) => {
+      handler(req, res).catch(next)
+    },
+  ]
+
+  router.get(
+    '/organizador',
+    handle(async (_req, res) => {
+      const account = res.locals.account!
+      res.send(organizerHomePage(account, await events.list(account.id)))
+    }),
+  )
+
+  router.get(
+    '/organizador/eventos/novo',
+    handle(async (_req, res) => {
+      res.send(newEventPage(res.locals.account!))
+    }),
+  )
+
+  router.post(
+    '/organizador/eventos',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const form = readEventForm(req)
+      const result = await events.create(account.id, form)
+      if (result.status === 'invalid') {
+        return void res.status(422).send(newEventPage(account, { form, errors: result.errors }))
+      }
+      res.redirect(303, `/organizador/eventos/${result.event.id}`)
+    }),
+  )
+
+  router.get(
+    '/organizador/eventos/:id',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const event = await events.find(account.id, req.params.id)
+      if (!event) return eventNotFound(res)
+      res.send(eventPage(account, event))
+    }),
+  )
+
+  router.post(
+    '/organizador/eventos/:id',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const form = readEventForm(req)
+      const result = await events.update(account.id, req.params.id, form)
+      if (result.status === 'not_found') return eventNotFound(res)
+      if (result.status === 'cancelled') {
+        return void res.status(409).send(eventPage(account, result.event, { notice: CANCELLED }))
+      }
+      if (result.status === 'invalid') {
+        return void res.status(422).send(eventPage(account, result.event, { form, errors: result.errors }))
+      }
+      res.redirect(303, `/organizador/eventos/${req.params.id}`)
+    }),
+  )
+
+  router.post(
+    '/organizador/eventos/:id/publicar',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const result = await events.publish(account.id, req.params.id)
+      if (result.status === 'not_found') return eventNotFound(res)
+      if (result.status === 'cancelled') {
+        return void res.status(409).send(eventPage(account, result.event, { notice: CANCELLED }))
+      }
+      res.redirect(303, `/organizador/eventos/${req.params.id}`)
+    }),
+  )
 
   return router
 }

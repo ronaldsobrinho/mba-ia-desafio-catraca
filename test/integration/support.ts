@@ -2,8 +2,10 @@ import { PrismaClient } from '@prisma/client'
 import type { AddressInfo } from 'node:net'
 import { createApp } from '../../src/http/app'
 import { createAccountRepository } from '../../src/repositories/account-repository'
+import { createEventRepository } from '../../src/repositories/event-repository'
 import { createSessionRepository } from '../../src/repositories/session-repository'
 import { createAuthService } from '../../src/services/auth-service'
+import { createEventService } from '../../src/services/event-service'
 
 /** Sobe a aplicação com as mesmas peças de `src/main.ts`, numa porta livre. */
 export async function startApp() {
@@ -12,7 +14,8 @@ export async function startApp() {
     accounts: createAccountRepository(prisma),
     sessions: createSessionRepository(prisma),
   })
-  const server = createApp({ databaseIsReachable: async () => true, auth }).listen(0)
+  const events = createEventService({ events: createEventRepository(prisma) })
+  const server = createApp({ databaseIsReachable: async () => true, auth, events }).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`
 

@@ -7,7 +7,7 @@ const STYLE = html`<style>
     padding: 0.75rem 1.5rem; border-bottom: 1px solid #ddd; }
   nav { display: flex; flex-wrap: wrap; gap: 1rem; align-items: center; }
   nav form { margin: 0; }
-  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem; }
+  main { max-width: 40rem; margin: 0 auto; padding: 1.5rem; overflow-wrap: anywhere; }
   label { display: block; margin-bottom: 0.25rem; }
   input { font: inherit; padding: 0.4rem 0.5rem; width: 100%; box-sizing: border-box; }
   button { font: inherit; padding: 0.4rem 1rem; cursor: pointer; }
