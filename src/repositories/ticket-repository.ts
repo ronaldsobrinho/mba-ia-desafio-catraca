@@ -49,6 +49,29 @@ export function createTicketRepository(prisma: PrismaClient) {
       }
     },
 
+    /** Ingresso com este código neste evento; `null` se não existe ou é de outro evento. */
+    async findForCheckIn(eventId: string, code: string) {
+      const ticket = await prisma.ticket.findFirst({
+        where: { eventId, code },
+        select: { status: true, checkedInAt: true, event: { select: { status: true } } },
+      })
+      return ticket && { status: ticket.status, checkedInAt: ticket.checkedInAt, eventStatus: ticket.event.status }
+    },
+
+    /**
+     * Grava o instante do check-in só se o ingresso ainda puder entrar; diz se gravou.
+     * Num único comando, para que envios simultâneos liberem uma entrada só (R10).
+     */
+    async registerCheckIn(eventId: string, code: string, at: Date): Promise<boolean> {
+      const updated = await prisma.$executeRaw`
+        UPDATE tickets SET checked_in_at = ${at}
+        FROM events
+        WHERE events.id = tickets.event_id AND events.status <> 'cancelled'
+          AND tickets.event_id = ${eventId} AND tickets.code = ${code}
+          AND tickets.status = 'confirmed' AND tickets.checked_in_at IS NULL`
+      return updated === 1
+    },
+
     /** Vagas ocupadas por evento; evento sem ingresso não aparece. */
     async countOccupiedByEvent(eventIds: string[]): Promise<Map<string, number>> {
       const groups = await prisma.ticket.groupBy({
