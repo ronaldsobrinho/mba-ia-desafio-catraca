@@ -1,13 +1,14 @@
 import { Router, type Request, type Response } from 'express'
 import type { Event, EventForm } from '../../domain/event'
 import type { DashboardService } from '../../services/dashboard-service'
-import type { EventService } from '../../services/event-service'
+import type { CancelRefusal, EventService } from '../../services/event-service'
 import { requireOrganizer } from '../middlewares/session'
 import { messagePage } from '../views/message'
-import { eventPage, newEventPage, organizerHomePage } from '../views/organizer'
+import { cancelEventPage, eventPage, newEventPage, organizerHomePage } from '../views/organizer'
 import { formField } from './form-field'
 
 const CANCELLED = 'Evento cancelado não pode ser alterado'
+const ONLY_PUBLISHED = 'Só evento publicado pode ser cancelado'
 const CAPACITY_BELOW_OCCUPIED = 'A lotação não pode ser menor que as vagas ocupadas'
 
 function readEventForm(req: Request): EventForm {
@@ -46,6 +47,13 @@ export function organizerRoutes(events: EventService, dashboard: DashboardServic
   const router = Router()
   const handle = organizerRoute
   const sendEventPage = eventPageSender(dashboard)
+
+  /** Mesma resposta na tela de confirmação e no envio. */
+  async function refuseCancel(res: Response, refusal: CancelRefusal): Promise<void> {
+    if (refusal.status === 'not_found') return eventNotFound(res)
+    const notice = refusal.status === 'draft' ? ONLY_PUBLISHED : CANCELLED
+    await sendEventPage(res, 409, refusal.event, { notice })
+  }
 
   router.get(
     '/organizador',
@@ -115,6 +123,26 @@ export function organizerRoutes(events: EventService, dashboard: DashboardServic
       if (result.status === 'cancelled') {
         return sendEventPage(res, 409, result.event, { notice: CANCELLED })
       }
+      res.redirect(303, `/organizador/eventos/${req.params.id}`)
+    }),
+  )
+
+  router.get(
+    '/organizador/eventos/:id/cancelar',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const result = await events.findCancellable(account.id, req.params.id)
+      if (result.status !== 'ok') return refuseCancel(res, result)
+      res.send(cancelEventPage(account, result.event))
+    }),
+  )
+
+  router.post(
+    '/organizador/eventos/:id/cancelar',
+    handle(async (req, res) => {
+      const account = res.locals.account!
+      const result = await events.cancel(account.id, req.params.id)
+      if (result.status !== 'ok') return refuseCancel(res, result)
       res.redirect(303, `/organizador/eventos/${req.params.id}`)
     }),
   )

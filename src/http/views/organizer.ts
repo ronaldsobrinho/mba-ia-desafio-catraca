@@ -92,7 +92,23 @@ export function eventPage(
       ${event.status === 'draft' &&
       html`<form method="post" action="${eventPath(event)}/publicar" class="field"><button type="submit">Publicar</button></form>`}
       <section>${details}</section>
+      ${event.status === 'published' && html`<p><a href="${eventPath(event)}/cancelar">Cancelar evento</a></p>`}
       ${checkInSection(`${eventPath(event)}/check-in`, state.checkIn)}
       ${dashboardSection(dashboard)}`,
+  })
+}
+
+/** Confirmação antes de cancelar, que não tem volta. Sem JavaScript, como o resto do produto. */
+export function cancelEventPage(account: Account, event: Event): string {
+  return layout({
+    title: 'Cancelar evento',
+    account,
+    body: html`<h1>Cancelar evento</h1>
+      <p><strong>${event.name}</strong></p>
+      <p>Esta ação não pode ser desfeita</p>
+      <form method="post" action="${eventPath(event)}/cancelar" class="field">
+        <button type="submit">Confirmar cancelamento</button>
+      </form>
+      <p><a href="${eventPath(event)}">Voltar</a></p>`,
   })
 }

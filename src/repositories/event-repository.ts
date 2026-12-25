@@ -49,5 +49,29 @@ export function createEventRepository(prisma: PrismaClient) {
         { maxWait: 10_000 },
       )
     },
+
+    /**
+     * Cancela o evento publicado e os ingressos dele numa só transação, com a mesma
+     * trava da compra (R11). Devolve se cancelou.
+     */
+    cancelByOwner(organizerId: string, id: string): Promise<boolean> {
+      return prisma.$transaction(
+        async (tx) => {
+          const [event] = await tx.$queryRaw<{ status: EventStatus }[]>`
+            SELECT status FROM events WHERE id = ${id} AND organizer_id = ${organizerId} FOR UPDATE`
+          if (event?.status !== 'published') return false
+
+          await tx.event.update({ where: { id }, data: { status: 'cancelled' } })
+          // Um comando só: se o worker confirmar um pendente enquanto este espera a linha,
+          // o Postgres reavalia o `CASE` e o ingresso sai estornado.
+          await tx.$executeRaw`
+            UPDATE tickets
+            SET status = (CASE status WHEN 'pending' THEN 'cancelled' ELSE 'refunded' END)::"TicketStatus"
+            WHERE event_id = ${id} AND status IN ('pending', 'confirmed')`
+          return true
+        },
+        { maxWait: 10_000 },
+      )
+    },
   }
 }
