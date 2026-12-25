@@ -5,6 +5,7 @@ import { isValidCardNumber } from '../../domain/ticket'
 import type { PurchaseService } from '../../services/purchase-service'
 import type { TicketLookupService } from '../../services/ticket-lookup-service'
 import { requirePartnerKey } from '../middlewares/partner-key'
+import { canExist } from './form-field'
 
 type PartnerDependencies = {
   apiKey: string
@@ -23,9 +24,6 @@ const REFUSALS = {
   event_not_available: [404, 'event_not_available'],
   sold_out: [409, 'sold_out'],
 } as const
-
-/** O Postgres não aceita o byte nulo em texto: um identificador assim não existe. */
-const canExist = (id: string) => !id.includes('\0')
 
 /** `2026-12-05T21:00:00-03:00`, no horário de Brasília. */
 const toStartsAt = (date: Date) => `${toBrasiliaDateTime(date)}:00-03:00`

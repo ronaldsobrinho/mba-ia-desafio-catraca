@@ -5,7 +5,7 @@ import type { CancelRefusal, EventService } from '../../services/event-service'
 import { requireOrganizer } from '../middlewares/session'
 import { messagePage } from '../views/message'
 import { cancelEventPage, eventPage, newEventPage, organizerHomePage } from '../views/organizer'
-import { formField } from './form-field'
+import { canExist, formField } from './form-field'
 
 const CANCELLED = 'Evento cancelado não pode ser alterado'
 const ONLY_PUBLISHED = 'Só evento publicado pode ser cancelado'
@@ -31,6 +31,7 @@ export function organizerRoute(handler: (req: Request, res: Response) => Promise
   return [
     requireOrganizer,
     (req: Request, res: Response, next: (error: unknown) => void) => {
+      if (req.params.id && !canExist(req.params.id)) return eventNotFound(res)
       handler(req, res).catch(next)
     },
   ]

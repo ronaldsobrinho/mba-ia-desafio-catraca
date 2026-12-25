@@ -5,7 +5,7 @@ import { requireParticipant } from '../middlewares/session'
 import { messagePage } from '../views/message'
 import { myTicketsPage } from '../views/my-tickets'
 import { purchasePage, storefrontPage } from '../views/storefront'
-import { formField } from './form-field'
+import { canExist, formField } from './form-field'
 
 const INVALID_CARD = 'O número do cartão precisa ter 16 dígitos'
 
@@ -21,6 +21,7 @@ export function storefrontRoutes(purchases: PurchaseService, myTickets: MyTicket
   const handle =
     (handler: (req: Request, res: Response) => Promise<void>) =>
     (req: Request, res: Response, next: (error: unknown) => void) => {
+      if (req.params.id && !canExist(req.params.id)) return eventUnavailable(res)
       handler(req, res).catch(next)
     }
 
