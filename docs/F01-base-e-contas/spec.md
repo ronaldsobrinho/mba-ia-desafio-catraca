@@ -73,7 +73,7 @@ graph TD
 |----------|----------------|----------------------|-----------|
 | Sessão | Identificador aleatório no cookie e registro no Postgres | JWT no cookie | Uma consulta ao banco por requisição; em troca, sair invalida a sessão de fato e não há chave secreta para configurar |
 | Guarda do identificador de sessão | O banco guarda só o hash SHA-256 do identificador | Guardar o próprio identificador | Um hash por requisição; em troca, ler a tabela não permite usar as sessões |
-| Senha | Hash com `bcryptjs`, custo 10 | `scrypt` do Node | Uma dependência nova; em troca, a mesma biblioteca já usada no Desafio 9 |
+| Senha | Hash com `bcryptjs`, custo 10 | `scrypt` do Node | Uma dependência nova; em troca, API pronta para gerar e conferir o hash, com sal embutido, sem compilação nativa na instalação |
 | Páginas | HTML montado no servidor por funções TypeScript, com escape automático dos valores | Motor de templates ou front separado | Marcação dentro do código; em troca, nenhuma etapa de build e os tipos são verificados nos gates |
 | Formulários | `POST` de formulário com redirecionamento 303 no sucesso | Requisições via JavaScript | Recarrega a página, o que o PRD aceita |
 | Requisição forjada de outro site | Cookie `SameSite=Lax` e ações só por `POST` | Token por formulário | Depende do navegador respeitar o atributo |
