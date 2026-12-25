@@ -8,6 +8,8 @@ import { databaseIsReachable, prisma } from './repositories/prisma'
 import { createSessionRepository } from './repositories/session-repository'
 import { createTicketRepository } from './repositories/ticket-repository'
 import { createAuthService } from './services/auth-service'
+import { createCheckInService } from './services/check-in-service'
+import { createDashboardService } from './services/dashboard-service'
 import { createEventService } from './services/event-service'
 import { createMyTicketsService } from './services/my-tickets-service'
 import { createPaymentService } from './services/payment-service'
@@ -23,8 +25,11 @@ const events = createEventService({ events: eventRepository })
 const tickets = createTicketRepository(prisma)
 const purchases = createPurchaseService({ events: eventRepository, tickets })
 const myTickets = createMyTicketsService({ tickets })
+const checkIns = createCheckInService({ tickets })
+const dashboard = createDashboardService({ tickets })
 
-const server = createApp({ databaseIsReachable, auth, events, purchases, myTickets }).listen(env.PORT, () => {
+const app = createApp({ databaseIsReachable, auth, events, purchases, myTickets, checkIns, dashboard })
+const server = app.listen(env.PORT, () => {
   console.log(`Catraca ouvindo na porta ${env.PORT}`)
 })
 

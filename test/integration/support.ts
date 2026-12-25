@@ -6,6 +6,8 @@ import { createEventRepository } from '../../src/repositories/event-repository'
 import { createSessionRepository } from '../../src/repositories/session-repository'
 import { createTicketRepository } from '../../src/repositories/ticket-repository'
 import { createAuthService } from '../../src/services/auth-service'
+import { createCheckInService } from '../../src/services/check-in-service'
+import { createDashboardService } from '../../src/services/dashboard-service'
 import { createEventService } from '../../src/services/event-service'
 import { createMyTicketsService } from '../../src/services/my-tickets-service'
 import { createPurchaseService } from '../../src/services/purchase-service'
@@ -22,7 +24,9 @@ export async function startApp() {
   const tickets = createTicketRepository(prisma)
   const purchases = createPurchaseService({ events: eventRepository, tickets })
   const myTickets = createMyTicketsService({ tickets })
-  const app = { databaseIsReachable: async () => true, auth, events, purchases, myTickets }
+  const checkIns = createCheckInService({ tickets })
+  const dashboard = createDashboardService({ tickets })
+  const app = { databaseIsReachable: async () => true, auth, events, purchases, myTickets, checkIns, dashboard }
   const server = createApp(app).listen(0)
   await new Promise((resolve) => server.once('listening', resolve))
   const url = `http://localhost:${(server.address() as AddressInfo).port}`

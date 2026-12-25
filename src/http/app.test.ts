@@ -1,6 +1,8 @@
 import type { AddressInfo } from 'node:net'
 import { describe, expect, it } from 'vitest'
 import type { AuthService } from '../services/auth-service'
+import type { CheckInService } from '../services/check-in-service'
+import type { DashboardService } from '../services/dashboard-service'
 import type { EventService } from '../services/event-service'
 import type { MyTicketsService } from '../services/my-tickets-service'
 import type { PurchaseService } from '../services/purchase-service'
@@ -12,7 +14,9 @@ async function getHealth(reachable: boolean) {
   const events = {} as EventService
   const purchases = {} as PurchaseService
   const myTickets = {} as MyTicketsService
-  const app = { databaseIsReachable: async () => reachable, auth, events, purchases, myTickets }
+  const checkIns = {} as CheckInService
+  const dashboard = {} as DashboardService
+  const app = { databaseIsReachable: async () => reachable, auth, events, purchases, myTickets, checkIns, dashboard }
   const server = createApp(app).listen(0)
   try {
     await new Promise((resolve) => server.once('listening', resolve))
